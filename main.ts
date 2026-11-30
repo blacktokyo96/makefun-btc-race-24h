@@ -88,7 +88,21 @@ await runBars({
           (pos.cost * 10n ** BigInt(sym.qty_scale + sym.price_scale)) /
           (pos.qty * 10n ** BigInt(state.hello.capital.quote_scale));
         if (close * BPS >= avgCost * (BPS + UP_BPS)) {
-          const qty = lots[0] as bigint;
+          // Size the sell so its notional at the current close is at
+          // least $100.50: a lot's filled qty can land a hair under
+          // $100 notional after fees, and an exact-qty sell risks a
+          // below_min_notional rejection. Take from the oldest lots
+          // until the target is met, never more than the position.
+          const targetQuote = 100_500_000n; // $100.50, quote units
+          const scale =
+            10n **
+            BigInt(
+              sym.qty_scale +
+                sym.price_scale -
+                state.hello.capital.quote_scale,
+            );
+          let qty = (targetQuote * scale + close - 1n) / close;
+          if (qty > pos.qty) qty = pos.qty;
           return [
             {
               side: 'sell',
